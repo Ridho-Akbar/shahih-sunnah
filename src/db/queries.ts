@@ -1118,14 +1118,14 @@ export async function findUserByUsername(username: string): Promise<StoredUserRe
   try {
     await ensureSeeded();
     const normalized = username.trim().toLowerCase();
-    const rows = await db.select().from(users).where(eq(users.username, normalized)).limit(1);
-    return rows[0] ? mapUserRecord(rows[0]) : undefined;
+    const rows = await db.select().from(users);
+    const match = rows.find((u) => u.username.toLowerCase() === normalized);
+    return match ? mapUserRecord(match) : undefined;
   } catch (error) {
     console.error('findUserByUsername failed:', error);
     throw new Error('Database query failed. Please try again later.', { cause: error });
   }
 }
-// sudah? 
 
 export async function createUserAccount(input: {
   username: string;
