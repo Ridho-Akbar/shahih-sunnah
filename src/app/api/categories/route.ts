@@ -7,7 +7,8 @@ export async function GET() {
   try {
     const categories = await listCategories();
     return NextResponse.json({ categories });
-  } catch {
-    return NextResponse.json({ error: 'Gagal memuat daftar kategori.' }, { status: 500 });
+  } catch (error) {
+    console.error('[API /api/categories] Error:', error);
+    return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
   }
 }

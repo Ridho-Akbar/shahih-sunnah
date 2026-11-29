@@ -12,7 +12,8 @@ export async function GET(req: NextRequest) {
     const timeOfDay = VALID_ZIKIR_TIMES.has(timeParam) ? (timeParam as TimeOfDay) : undefined;
     const zikrs = await listZikrs({ includeUnpublished: false, timeOfDay });
     return NextResponse.json({ zikrs });
-  } catch {
-    return NextResponse.json({ error: 'Gagal memuat kumpulan zikir.' }, { status: 500 });
+  } catch (error) {
+    console.error('[API /api/zikrs] Error:', error);
+    return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
   }
 }

@@ -7,7 +7,8 @@ export async function GET() {
   try {
     const leaderboard = await listLeaderboard();
     return NextResponse.json({ leaderboard });
-  } catch {
-    return NextResponse.json({ error: 'Gagal memuat papan peringkat.' }, { status: 500 });
+  } catch (error) {
+    console.error('[API /api/leaderboard] Error:', error);
+    return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
   }
 }

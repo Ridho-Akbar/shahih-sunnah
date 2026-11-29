@@ -9,7 +9,8 @@ export async function GET(req: NextRequest) {
     const categoryId = Number.isInteger(rawCat) && rawCat > 0 ? rawCat : undefined;
     const blogs = await listBlogs({ includeUnpublished: false, categoryId });
     return NextResponse.json({ blogs });
-  } catch {
-    return NextResponse.json({ error: 'Gagal memuat artikel blog.' }, { status: 500 });
+  } catch (error) {
+    console.error('[API /api/blogs] Error:', error);
+    return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
   }
 }

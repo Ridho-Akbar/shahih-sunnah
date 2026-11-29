@@ -9,7 +9,8 @@ export async function GET(req: NextRequest) {
     const categoryId = Number.isInteger(rawCat) && rawCat > 0 ? rawCat : undefined;
     const hadiths = await listHadiths({ includeUnpublished: false, categoryId });
     return NextResponse.json({ hadiths });
-  } catch {
-    return NextResponse.json({ error: 'Gagal memuat koleksi hadis.' }, { status: 500 });
+  } catch (error) {
+    console.error('[API /api/hadiths] Error:', error);
+    return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
   }
 }

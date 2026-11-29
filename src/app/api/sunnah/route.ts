@@ -13,7 +13,8 @@ export async function GET(req: NextRequest) {
         : undefined;
     const sunnahGuides = await listSunnahGuides({ includeUnpublished: false, guideType });
     return NextResponse.json({ sunnahGuides });
-  } catch {
-    return NextResponse.json({ error: 'Gagal memuat panduan sunnah.' }, { status: 500 });
+  } catch (error) {
+    console.error('[API /api/sunnah] Error:', error);
+    return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
   }
 }

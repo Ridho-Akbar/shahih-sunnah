@@ -205,6 +205,7 @@ export function BlogPage({
       day: 'numeric',
       month: 'long',
       year: 'numeric',
+      timeZone: 'Asia/Jakarta',
     }).format(new Date(activePost.createdAt));
 
     return (
@@ -469,6 +470,7 @@ export function BlogPage({
               day: 'numeric',
               month: 'short',
               year: 'numeric',
+              timeZone: 'Asia/Jakarta',
             }).format(new Date(post.createdAt));
 
             return (

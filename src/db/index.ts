@@ -52,7 +52,8 @@ function buildPoolConfig(): PoolConfig {
     database: parsed.pathname.replace(/^\//, '') || 'postgres',
     ...(isLocal ? {} : { ssl: { rejectUnauthorized: false } }),
     // Conservative pool size for hosted free-tier DBs (Neon / Supabase)
-    max: 5,
+    // In serverless (Vercel), keep max=1 per lambda so we don't exhaust Supabase Pooler (port 6543)
+    max: process.env.VERCEL ? 1 : 5,
     min: 0, // allow full drain so idle DB can pause
     // Idle clients closed quickly so DB can auto-pause
     idleTimeoutMillis: 10_000,
