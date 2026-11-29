@@ -9,6 +9,7 @@ import {
   Info,
   Menu,
   Moon,
+  Search,
   ShieldCheck,
   Sun,
   Trophy,
@@ -19,6 +20,7 @@ import { useLanguage } from '../../context/LanguageContext';
 import { useUser } from '../../context/UserContext';
 import { BrandLogo } from '../ui/BrandLogo';
 import { StreakIcon } from '../ui/StreakIcon';
+import { GlobalSearchModal } from '../features/GlobalSearchModal';
 
 export type AppRoute =
   | '/'
@@ -42,8 +44,33 @@ export function Navbar({ currentPath, onNavigate }: NavbarProps) {
   const { streakDays } = useUser();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [scrollProgress, setScrollProgress] = useState(0);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const isDark = theme === 'dark';
+
+  // Track page scroll percentage for the navbar bottom progress bar
+  useEffect(() => {
+    const updateScrollProgress = () => {
+      const doc = document.documentElement;
+      const scrollTop = window.scrollY || doc.scrollTop || 0;
+      const maxScroll = doc.scrollHeight - doc.clientHeight;
+      if (maxScroll <= 0) {
+        setScrollProgress(0);
+        return;
+      }
+      const pct = Math.min(100, Math.max(0, (scrollTop / maxScroll) * 100));
+      setScrollProgress(pct);
+    };
+
+    updateScrollProgress();
+    window.addEventListener('scroll', updateScrollProgress, { passive: true });
+    window.addEventListener('resize', updateScrollProgress, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', updateScrollProgress);
+      window.removeEventListener('resize', updateScrollProgress);
+    };
+  }, [currentPath]);
 
   // Close desktop dropdown on outside click or Escape key
   useEffect(() => {
@@ -211,8 +238,18 @@ export function Navbar({ currentPath, onNavigate }: NavbarProps) {
             </div>
           </nav>
 
-          {/* Zone 3: Streak Flame Button beside Language Switcher (ID | EN) beside Theme Toggle */}
+          {/* Zone 3: Search + Streak Flame Button beside Language Switcher (ID | EN) beside Theme Toggle */}
           <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setSearchOpen(true)}
+              title={lang === 'en' ? 'Search (Ctrl+K)' : 'Pencarian Global (Ctrl+K)'}
+              aria-label={lang === 'en' ? 'Open global search' : 'Buka pencarian global'}
+              className="neu-outset-sm inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-[var(--color-text-secondary)] hover:text-primary-600 dark:hover:text-primary-400 transition-colors cursor-pointer min-h-[40px]"
+            >
+              <Search className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span className="hidden lg:inline font-mono text-[11px] opacity-75">Ctrl+K</span>
+            </button>
             <button
               type="button"
               onClick={() => handleGo('/', 'peringkat')}
@@ -330,6 +367,20 @@ export function Navbar({ currentPath, onNavigate }: NavbarProps) {
           </div>
         )}
       </div>
+      <div
+        aria-hidden="true"
+        className="absolute bottom-0 left-0 right-0 h-[2.5px] bg-[var(--color-border)]/30 pointer-events-none"
+      >
+        <div
+          className="h-full bg-primary-600 dark:bg-primary-400 transition-[width] duration-75 ease-out"
+          style={{ width: `${scrollProgress}%` }}
+        />
+      </div>
+      <GlobalSearchModal
+        open={searchOpen}
+        onOpenChange={setSearchOpen}
+        onNavigate={onNavigate}
+      />
     </header>
   );
 }

@@ -15,8 +15,17 @@ export function OpeningLoader({ ready, onFinished }: OpeningLoaderProps) {
   const [progress, setProgress] = useState(18);
   const [exiting, setExiting] = useState(false);
 
-  // Durasi minimum tampilan pembuka agar transisi terasa tenang dan tidak berkedip
+  // Hanya tampilkan saat pertama kali buka website di tab ini (sessionStorage)
   useEffect(() => {
+    try {
+      if (window.sessionStorage.getItem('shahih-sunnah-opened') === '1') {
+        onFinished();
+        return;
+      }
+    } catch {
+      // Ignore storage errors
+    }
+
     const progressTimer1 = window.setTimeout(() => setProgress(54), 140);
     const progressTimer2 = window.setTimeout(() => setProgress(82), 420);
     const minTimer = window.setTimeout(() => {
@@ -34,7 +43,7 @@ export function OpeningLoader({ ready, onFinished }: OpeningLoaderProps) {
       window.clearTimeout(minTimer);
       window.clearTimeout(safetyTimer);
     };
-  }, []);
+  }, [onFinished]);
 
   useEffect(() => {
     if (!ready || !minDurationElapsed) return;
@@ -45,6 +54,11 @@ export function OpeningLoader({ ready, onFinished }: OpeningLoaderProps) {
     }, 180);
 
     const finishTimer = window.setTimeout(() => {
+      try {
+        window.sessionStorage.setItem('shahih-sunnah-opened', '1');
+      } catch {
+        // Ignore storage errors
+      }
       onFinished();
     }, 560);
 

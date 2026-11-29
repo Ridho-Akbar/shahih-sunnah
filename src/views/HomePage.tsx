@@ -11,11 +11,13 @@ import {
   MoonStar,
   PlayCircle,
   ShieldCheck,
+  Sparkles,
   Sun,
 } from 'lucide-react';
 import type { BlogPost, Category, Hadith, TimeOfDay, Zikir } from '../lib/validations/content';
 import type { AppRoute } from '../components/layout/Navbar';
 import { ResilientImage } from '../components/ui/ResilientImage';
+import { DEFAULT_PARADISE_SLIDES, loadHeroSlides, type ParadiseSlide } from '../lib/heroSlides';
 import { ClickableText } from '../components/features/ClickableText';
 import { SafeBlogContent } from '../components/features/SafeBlogContent';
 import { HadisCard } from '../components/features/HadisCard';
@@ -36,63 +38,6 @@ interface HomePageProps {
   onToggleBookmark: (id: number) => void;
   onNavigate: (path: AppRoute, zikirTime?: TimeOfDay) => void;
 }
-
-interface ParadiseSlide {
-  image: string;
-  altId: string;
-  altEn: string;
-  hadithId: string;
-  hadithEn: string;
-  sourceId: string;
-  sourceEn: string;
-}
-
-const PARADISE_SLIDES: ParadiseSlide[] = [
-  {
-    image: '/images/paradise_tree_shade_1795406141459.jpg',
-    altId: 'Sudut pandang di bawah naungan pohon besar di surga di tepi sungai yang jernih',
-    altEn: 'First-person view beneath an immense sunlit tree of Paradise beside a crystal river',
-    hadithId:
-      '“Sesungguhnya di surga ada sebuah pohon, seorang pengendara berjalan di bawah naungannya selama seratus tahun dan tidak dapat menyelesaikannya.”',
-    hadithEn:
-      '“Indeed in Paradise there is a tree; a rider travels beneath its shade for a hundred years and cannot cross it.”',
-    sourceId: 'HR. Al-Bukhari (no. 3252) & Imam Muslim (no. 2826) dari Abu Hurairah · Shahih',
-    sourceEn: 'Narrated by Al-Bukhari (no. 3252) & Imam Muslim (no. 2826) from Abu Hurairah · Shahih',
-  },
-  {
-    image: '/images/paradise_morning_garden_1795408360255.jpg',
-    altId: 'Suasana pagi yang tenang di taman surga di tepi sungai sebening kristal',
-    altEn: 'Serene morning garden of Paradise beside flowing crystal rivers',
-    hadithId:
-      '“Penghuni surga diilhamkan untuk selalu bertasbih dan bertahmid sebagaimana kalian diilhamkan bernapas; dan golongan pertama bertasbih kepada Allah waktu pagi dan petang.”',
-    hadithEn:
-      '“The inhabitants of Paradise are inspired to glorify and praise Allah just as you are inspired to breathe; and the foremost among them glorify Allah morning and evening.”',
-    sourceId: 'HR. Imam Muslim (no. 2835) dari Jabir bin Abdullah · Shahih',
-    sourceEn: 'Narrated by Imam Muslim (no. 2835) from Jabir bin Abdullah · Shahih',
-  },
-  {
-    image: '/images/paradise_evening_rivers_1795408364341.jpg',
-    altId: 'Suasana petang keemasan dan istana mutiara di tepian sungai surga',
-    altEn: 'Tranquil golden evening light across rivers and pearl pavilions of Paradise',
-    hadithId:
-      '“Allah ‘Azza wa Jalla berfirman: Aku telah menyiapkan bagi hamba-hamba-Ku yang shalih sesuatu yang belum pernah dilihat mata, belum pernah didengar telinga, dan belum pernah terbetik dalam hati manusia.”',
-    hadithEn:
-      '“Allah the Almighty said: I have prepared for My righteous servants what no eye has seen, no ear has heard, and what has never crossed any human heart.”',
-    sourceId: 'HR. Al-Bukhari (no. 3244) & Imam Muslim (no. 2824) dari Abu Hurairah · Shahih',
-    sourceEn: 'Narrated by Al-Bukhari (no. 3244) & Imam Muslim (no. 2824) from Abu Hurairah · Shahih',
-  },
-  {
-    image: '/images/paradise_kautsar_fountain_1795408364277.jpg',
-    altId: 'Paviliun putih di tepi sungai dan telaga jernih Al-Kautsar di surga',
-    altEn: 'Radiant riverside pavilion beside the clear waters of Al-Kautsar in Paradise',
-    hadithId:
-      '“Telagaku (Al-Kautsar) seluas perjalanan sebulan; airnya lebih putih daripada susu, aromanya lebih harum daripada minyak kesturi, dan bejananya bagaikan bintang-bintang di langit.”',
-    hadithEn:
-      '“My Pond (Al-Kawthar) is a month’s journey in size; its water is whiter than milk, its scent sweeter than musk, and its drinking vessels as numerous as the stars.”',
-    sourceId: 'HR. Al-Bukhari (no. 6579) & Imam Muslim (no. 2292) dari Abdullah bin Amr · Shahih',
-    sourceEn: 'Narrated by Al-Bukhari (no. 6579) & Imam Muslim (no. 2292) from Abdullah ibn Amr · Shahih',
-  },
-];
 
 const SLIDE_DURATION_MS = 6500;
 
@@ -130,8 +75,13 @@ export function HomePage({
 }: HomePageProps) {
   const { lang, t, pick } = useLanguage();
 
+  const [slides, setSlides] = useState<ParadiseSlide[]>(DEFAULT_PARADISE_SLIDES);
   const [slideIndex, setSlideIndex] = useState(0);
   const [slideProgress, setSlideProgress] = useState(0);
+
+  useEffect(() => {
+    setSlides(loadHeroSlides());
+  }, []);
   const [isPaused, setIsPaused] = useState(false);
 
   useEffect(() => {
@@ -141,7 +91,7 @@ export function HomePage({
     const timer = window.setInterval(() => {
       setSlideProgress((prev) => {
         if (prev + step >= 100) {
-          setSlideIndex((idx) => (idx + 1) % PARADISE_SLIDES.length);
+          setSlideIndex((idx) => (idx + 1) % slides.length);
           return 0;
         }
         return prev + step;
@@ -151,11 +101,11 @@ export function HomePage({
   }, [isPaused]);
 
   const handleSelectSlide = (nextIdx: number) => {
-    setSlideIndex((nextIdx + PARADISE_SLIDES.length) % PARADISE_SLIDES.length);
+    setSlideIndex((nextIdx + slides.length) % slides.length);
     setSlideProgress(0);
   };
 
-  const activeSlide = PARADISE_SLIDES[slideIndex];
+  const activeSlide = slides[slideIndex];
 
   const pagiCount = zikrs.filter((z) => z.timeOfDay === 'pagi').length;
   const petangCount = zikrs.filter((z) => z.timeOfDay === 'petang').length;
@@ -187,33 +137,46 @@ export function HomePage({
           </p>
 
           {/* Primary CTAs: Zikir Pagi, Zikir Petang, and Tata Cara Sholat & Sunnah */}
-          <div className="mt-8 flex flex-wrap items-center gap-3">
-            <button
-              type="button"
-              onClick={() => onNavigate('/zikir', 'pagi')}
-              className="inline-flex items-center gap-2 px-5 py-3 text-sm font-semibold rounded-xl bg-primary-600 hover:bg-primary-700 text-white shadow-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer min-h-[44px]"
-            >
-              <Sun className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>{t.hero.primaryCta}</span>
-            </button>
+          <div className="mt-8 space-y-3">
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={() => onNavigate('/zikir', 'pagi')}
+                className="inline-flex items-center gap-2 px-5 py-3 text-sm font-semibold rounded-xl bg-primary-600 hover:bg-primary-700 text-white shadow-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer min-h-[44px]"
+              >
+                <Sun className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>{t.hero.primaryCta}</span>
+              </button>
 
-            <button
-              type="button"
-              onClick={() => onNavigate('/zikir', 'petang')}
-              className="inline-flex items-center gap-2 px-5 py-3 text-sm font-semibold rounded-xl bg-accent-600 hover:bg-accent-700 text-white shadow-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer min-h-[44px]"
-            >
-              <MoonStar className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>{t.hero.eveningCta}</span>
-            </button>
+              <button
+                type="button"
+                onClick={() => onNavigate('/zikir', 'petang')}
+                className="inline-flex items-center gap-2 px-5 py-3 text-sm font-semibold rounded-xl bg-accent-600 hover:bg-accent-700 text-white shadow-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer min-h-[44px]"
+              >
+                <MoonStar className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>{t.hero.eveningCta}</span>
+              </button>
 
-            <button
-              type="button"
-              onClick={() => onNavigate('/sunnah')}
-              className="neu-outset-sm inline-flex items-center gap-2 px-4.5 py-3 text-sm font-medium text-[var(--color-text-primary)] hover:text-primary-600 dark:hover:text-primary-400 transition-colors whitespace-nowrap shrink-0 cursor-pointer min-h-[44px]"
-            >
-              <BookOpenCheck className="w-4 h-4 text-primary-600 dark:text-primary-400 shrink-0" aria-hidden="true" />
-              <span>{t.hero.secondaryCta}</span>
-            </button>
+              <button
+                type="button"
+                onClick={() => window.location.assign('/zikir?focus=1')}
+                className="neu-outset-sm inline-flex items-center gap-2 px-4.5 py-3 text-sm font-semibold text-primary-600 dark:text-primary-400 hover:text-primary-700 dark:hover:text-primary-300 transition-colors whitespace-nowrap shrink-0 cursor-pointer min-h-[44px]"
+              >
+                <Sparkles className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>{lang === 'en' ? 'Focus Dhikr' : 'Mode Fokus Zikir'}</span>
+              </button>
+            </div>
+
+            <div>
+              <button
+                type="button"
+                onClick={() => onNavigate('/sunnah')}
+                className="neu-outset-sm inline-flex items-center gap-2 px-4.5 py-3 text-sm font-medium text-[var(--color-text-primary)] hover:text-primary-600 dark:hover:text-primary-400 transition-colors whitespace-nowrap shrink-0 cursor-pointer min-h-[44px]"
+              >
+                <BookOpenCheck className="w-4 h-4 text-primary-600 dark:text-primary-400 shrink-0" aria-hidden="true" />
+                <span>{t.hero.secondaryCta}</span>
+              </button>
+            </div>
           </div>
 
           {/* Dakwah Video Channels Strip */}
@@ -251,7 +214,7 @@ export function HomePage({
         >
           <div className="shadow-none rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-3 sm:p-4 h-full flex flex-col justify-between gap-4">
             <div className="space-y-3">
-              <div className="relative overflow-hidden rounded-xl h-72 sm:h-96 min-h-[300px]">
+              <div className="relative overflow-hidden rounded-xl h-[300px] sm:h-[380px] w-full shrink-0">
                 <ResilientImage
                   src={activeSlide.image}
                   alt={lang === 'en' ? activeSlide.altEn : activeSlide.altId}
@@ -278,56 +241,9 @@ export function HomePage({
                   <ChevronRight className="w-5 h-5" aria-hidden="true" />
                 </button>
               </div>
-
-              {/* Loading Bar toward Next Image + Bottom Slide Indicators */}
-              <div className="space-y-2 px-1">
-                <div
-                  role="progressbar"
-                  aria-valuenow={Math.round(slideProgress)}
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                  aria-label={lang === 'en' ? 'Next slide timer' : 'Progres menuju gambar berikutnya'}
-                  className="h-1.5 w-full rounded-full bg-[var(--color-border)]/50 overflow-hidden"
-                >
-                  <div
-                    className="h-full bg-primary-600 transition-[width] duration-75"
-                    style={{ width: `${slideProgress}%` }}
-                  />
-                </div>
-
-                <div className="flex items-center justify-between gap-3">
-                  <div
-                    className="flex items-center gap-1.5"
-                    role="tablist"
-                    aria-label={lang === 'en' ? 'Paradise slide indicators' : 'Indikator slide surga'}
-                  >
-                    {PARADISE_SLIDES.map((s, idx) => {
-                      const active = idx === slideIndex;
-                      return (
-                        <button
-                          key={s.image}
-                          type="button"
-                          role="tab"
-                          aria-selected={active}
-                          aria-label={`Slide ${idx + 1}`}
-                          onClick={() => handleSelectSlide(idx)}
-                          className={`h-2 rounded-full transition-all cursor-pointer ${
-                            active
-                              ? 'w-7 bg-primary-600'
-                              : 'w-2 bg-[var(--color-border)] hover:bg-[var(--color-text-secondary)]/60'
-                          }`}
-                        />
-                      );
-                    })}
-                  </div>
-                  <span className="text-[11px] font-mono tabular-nums text-[var(--color-text-secondary)]">
-                    {slideIndex + 1} / {PARADISE_SLIDES.length}
-                  </span>
-                </div>
-              </div>
             </div>
 
-            <div className="rounded-xl border border-[var(--color-border)]/70 bg-[var(--color-surface-raised)]/60 p-4 sm:p-5 space-y-2">
+            <div className="rounded-xl border border-[var(--color-border)]/70 bg-[var(--color-surface-raised)]/60 p-4 sm:p-5 space-y-2 min-h-[120px] flex flex-col justify-between">
               <p className="font-prose text-sm sm:text-[0.95rem] leading-relaxed text-[var(--color-text-primary)]">
                 <ClickableText text={lang === 'en' ? activeSlide.hadithEn : activeSlide.hadithId} />
               </p>

@@ -26,6 +26,12 @@ import { HadithEditorModal } from '../components/features/HadithEditorModal';
 import { SunnahEditorModal } from '../components/features/SunnahEditorModal';
 import { ZikirEditorModal } from '../components/features/ZikirEditorModal';
 import {
+  DEFAULT_PARADISE_SLIDES,
+  loadHeroSlides,
+  saveHeroSlides,
+  type ParadiseSlide,
+} from '../lib/heroSlides';
+import {
   ZIKIR_TIME_LABELS,
   createCategorySchema,
   createFigureSchema,
@@ -53,7 +59,8 @@ type AdminSection =
   | 'sunnah'
   | 'blogs'
   | 'figures'
-  | 'categories';
+  | 'categories'
+  | 'hero';
 
 interface FigureFormState {
   id: number | null;
@@ -103,7 +110,22 @@ export function AdminHadisPage({ categories, onDataChanged }: AdminHadisPageProp
   const [sunnahGuides, setSunnahGuides] = useState<SunnahGuideItem[]>([]);
   const [blogs, setBlogs] = useState<BlogPost[]>([]);
   const [figures, setFigures] = useState<ScholarFigure[]>([]);
+  const [heroSlides, setHeroSlides] = useState<ParadiseSlide[]>(DEFAULT_PARADISE_SLIDES);
+  const [editingHeroIndex, setEditingHeroIndex] = useState<number | null>(null);
+  const [heroForm, setHeroForm] = useState<ParadiseSlide>({
+    image: '',
+    altId: '',
+    altEn: '',
+    hadithId: '',
+    hadithEn: '',
+    sourceId: '',
+    sourceEn: '',
+  });
   const [loadingList, setLoadingList] = useState(false);
+
+  useEffect(() => {
+    setHeroSlides(loadHeroSlides());
+  }, []);
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionMessage, setActionMessage] = useState<string | null>(null);
 
@@ -1035,34 +1057,6 @@ export function AdminHadisPage({ categories, onDataChanged }: AdminHadisPageProp
                   ? 'Enter Admin Panel'
                   : 'Masuk ke Panel Admin'}
               </button>
-
-              <div className="pt-3 border-t border-[var(--color-border)]/60 space-y-2.5">
-                <p className="text-[11px] text-center text-[var(--color-text-secondary)]">
-                  {isEn ? 'Or sign in using authorized Google Admin account' : 'Atau masuk dengan akun Google Admin terdaftar'}
-                </p>
-                <button
-                  type="button"
-                  disabled={authSubmitting}
-                  onClick={() => {
-                    setAuthError(null);
-                    setAuthSubmitting(true);
-                    void loginWithGoogle()
-                      .catch((err) => {
-                        setAuthError(
-                          err instanceof Error
-                            ? err.message
-                            : isEn
-                            ? 'Google sign-in failed.'
-                            : 'Gagal masuk dengan Google.'
-                        );
-                      })
-                      .finally(() => setAuthSubmitting(false));
-                  }}
-                  className="neu-outset-sm w-full py-2.5 px-4 text-xs sm:text-sm font-semibold text-[var(--color-text-primary)] hover:text-primary-600 dark:hover:text-primary-400 transition-colors cursor-pointer min-h-[42px]"
-                >
-                  {isEn ? 'Sign in with Google' : 'Masuk dengan Google'}
-                </button>
-              </div>
             </form>
           )}
         </div>
@@ -1105,6 +1099,10 @@ export function AdminHadisPage({ categories, onDataChanged }: AdminHadisPageProp
                   {
                     id: 'categories',
                     label: isEn ? `Categories (${categories.length})` : `Kategori (${categories.length})`,
+                  },
+                  {
+                    id: 'hero',
+                    label: isEn ? `Hero Slides (${heroSlides.length})` : `Slide Hero (${heroSlides.length})`,
                   },
                 ] as const
               ).map((tab) => (
@@ -2064,6 +2062,240 @@ export function AdminHadisPage({ categories, onDataChanged }: AdminHadisPageProp
                       <span>{isEn ? 'Delete' : 'Hapus'}</span>
                     </button>
                   )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* SECTION: HERO SLIDES (FULL CRUD) */}
+      {section === 'hero' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!heroForm.image.trim() || !heroForm.hadithId.trim()) return;
+              const nextSlides =
+                editingHeroIndex !== null
+                  ? heroSlides.map((s, idx) => (idx === editingHeroIndex ? heroForm : s))
+                  : [...heroSlides, heroForm];
+              setHeroSlides(nextSlides);
+              saveHeroSlides(nextSlides);
+              setEditingHeroIndex(null);
+              setHeroForm({
+                image: '',
+                altId: '',
+                altEn: '',
+                hadithId: '',
+                hadithEn: '',
+                sourceId: '',
+                sourceEn: '',
+              });
+              setActionMessage(
+                isEn ? 'Hero slide saved successfully.' : 'Slide hero berhasil disimpan.'
+              );
+            }}
+            className="lg:col-span-5 neu-outset p-6 space-y-4 self-start"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-lg font-semibold text-[var(--color-text-primary)]">
+                {editingHeroIndex !== null
+                  ? isEn
+                    ? 'Edit Hero Slide'
+                    : 'Edit Slide Hero'
+                  : isEn
+                    ? 'Add Hero Slide'
+                    : 'Tambah Slide Hero'}
+              </h2>
+              <button
+                type="button"
+                onClick={() => {
+                  setHeroSlides(DEFAULT_PARADISE_SLIDES);
+                  saveHeroSlides(DEFAULT_PARADISE_SLIDES);
+                  setEditingHeroIndex(null);
+                  setActionMessage(
+                    isEn ? 'Hero slides reset to default.' : 'Slide hero dikembalikan ke default.'
+                  );
+                }}
+                className="text-xs font-medium text-[var(--color-text-secondary)] hover:text-primary-600 cursor-pointer"
+              >
+                {isEn ? 'Reset Default' : 'Reset Default'}
+              </button>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-[var(--color-text-primary)] mb-1">
+                {isEn ? 'Image URL / Path *' : 'URL / Path Gambar *'}
+              </label>
+              <input
+                type="text"
+                required
+                value={heroForm.image}
+                onChange={(e) => setHeroForm((f) => ({ ...f, image: e.target.value }))}
+                placeholder="/images/paradise_tree_shade_1795406141459.jpg"
+                className="neu-inset-sm w-full px-3 py-2 text-sm text-[var(--color-text-primary)] focus:outline-none"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-[var(--color-text-primary)] mb-1">
+                  Alt Text (ID)
+                </label>
+                <input
+                  type="text"
+                  value={heroForm.altId}
+                  onChange={(e) => setHeroForm((f) => ({ ...f, altId: e.target.value }))}
+                  className="neu-inset-sm w-full px-3 py-2 text-sm text-[var(--color-text-primary)] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[var(--color-text-primary)] mb-1">
+                  Alt Text (EN)
+                </label>
+                <input
+                  type="text"
+                  value={heroForm.altEn}
+                  onChange={(e) => setHeroForm((f) => ({ ...f, altEn: e.target.value }))}
+                  className="neu-inset-sm w-full px-3 py-2 text-sm text-[var(--color-text-primary)] focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-[var(--color-text-primary)] mb-1">
+                {isEn ? 'Hadith Text (ID) *' : 'Teks Hadis (ID) *'}
+              </label>
+              <textarea
+                required
+                rows={3}
+                value={heroForm.hadithId}
+                onChange={(e) => setHeroForm((f) => ({ ...f, hadithId: e.target.value }))}
+                className="neu-inset-sm w-full px-3 py-2 text-sm text-[var(--color-text-primary)] focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-[var(--color-text-primary)] mb-1">
+                {isEn ? 'Hadith Text (EN)' : 'Teks Hadis (EN)'}
+              </label>
+              <textarea
+                rows={2}
+                value={heroForm.hadithEn}
+                onChange={(e) => setHeroForm((f) => ({ ...f, hadithEn: e.target.value }))}
+                className="neu-inset-sm w-full px-3 py-2 text-sm text-[var(--color-text-primary)] focus:outline-none"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-[var(--color-text-primary)] mb-1">
+                  {isEn ? 'Source (ID)' : 'Sumber Dalil (ID)'}
+                </label>
+                <input
+                  type="text"
+                  value={heroForm.sourceId}
+                  onChange={(e) => setHeroForm((f) => ({ ...f, sourceId: e.target.value }))}
+                  className="neu-inset-sm w-full px-3 py-2 text-sm text-[var(--color-text-primary)] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[var(--color-text-primary)] mb-1">
+                  {isEn ? 'Source (EN)' : 'Sumber Dalil (EN)'}
+                </label>
+                <input
+                  type="text"
+                  value={heroForm.sourceEn}
+                  onChange={(e) => setHeroForm((f) => ({ ...f, sourceEn: e.target.value }))}
+                  className="neu-inset-sm w-full px-3 py-2 text-sm text-[var(--color-text-primary)] focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 pt-2">
+              <button
+                type="submit"
+                className="flex-1 py-2.5 px-4 rounded-xl bg-primary-600 hover:bg-primary-700 text-white text-sm font-semibold transition-colors cursor-pointer"
+              >
+                {editingHeroIndex !== null
+                  ? isEn
+                    ? 'Update Slide'
+                    : 'Simpan Perubahan'
+                  : isEn
+                    ? 'Add Slide'
+                    : 'Tambah Slide'}
+              </button>
+              {editingHeroIndex !== null && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingHeroIndex(null);
+                    setHeroForm({
+                      image: '',
+                      altId: '',
+                      altEn: '',
+                      hadithId: '',
+                      hadithEn: '',
+                      sourceId: '',
+                      sourceEn: '',
+                    });
+                  }}
+                  className="neu-outset-sm py-2.5 px-4 text-sm font-semibold text-[var(--color-text-secondary)] cursor-pointer"
+                >
+                  {isEn ? 'Cancel' : 'Batal'}
+                </button>
+              )}
+            </div>
+          </form>
+
+          <div className="lg:col-span-7 space-y-4">
+            {heroSlides.map((slide, idx) => (
+              <div key={`${slide.image}-${idx}`} className="neu-outset p-4 flex flex-col sm:flex-row gap-4">
+                <img
+                  src={slide.image}
+                  alt={slide.altId || `Slide ${idx + 1}`}
+                  className="w-full sm:w-40 h-28 object-cover rounded-lg shrink-0 bg-[var(--color-border)]/20"
+                />
+                <div className="flex-1 min-w-0 space-y-1.5">
+                  <p className="text-xs font-mono text-[var(--color-text-secondary)] truncate">
+                    #{idx + 1} · {slide.image}
+                  </p>
+                  <p className="text-sm text-[var(--color-text-primary)] line-clamp-2">
+                    {isEn ? slide.hadithEn || slide.hadithId : slide.hadithId}
+                  </p>
+                  <p className="text-xs text-[var(--color-text-secondary)] truncate">
+                    {isEn ? slide.sourceEn || slide.sourceId : slide.sourceId}
+                  </p>
+                  <div className="flex items-center gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingHeroIndex(idx);
+                        setHeroForm(slide);
+                      }}
+                      className="neu-outset-sm px-3 py-1.5 text-xs font-semibold text-primary-600 dark:text-primary-400 cursor-pointer"
+                    >
+                      {isEn ? 'Edit' : 'Edit'}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={heroSlides.length <= 1}
+                      onClick={() => {
+                        if (heroSlides.length <= 1) return;
+                        const nextSlides = heroSlides.filter((_, i) => i !== idx);
+                        setHeroSlides(nextSlides);
+                        saveHeroSlides(nextSlides);
+                        if (editingHeroIndex === idx) {
+                          setEditingHeroIndex(null);
+                        }
+                        setActionMessage(isEn ? 'Hero slide deleted.' : 'Slide hero dihapus.');
+                      }}
+                      className="neu-outset-sm px-3 py-1.5 text-xs font-semibold text-red-600 dark:text-red-400 disabled:opacity-40 cursor-pointer"
+                    >
+                      {isEn ? 'Delete' : 'Hapus'}
+                    </button>
+                  </div>
                 </div>
               </div>
             ))}

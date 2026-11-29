@@ -290,29 +290,6 @@ export function LeaderboardSection() {
                 </button>
 
                 <div className="pt-2 border-t border-[var(--color-border)]/60">
-                  <button
-                    type="button"
-                    disabled={submitting}
-                    onClick={() => {
-                      setAuthError(null);
-                      setSubmitting(true);
-                      void loginWithGoogle()
-                        .then(() => loadBoard())
-                        .catch((err) => {
-                          setAuthError(
-                            err instanceof Error
-                              ? err.message
-                              : lang === 'en'
-                              ? 'Google sign-in failed.'
-                              : 'Gagal masuk dengan Google.'
-                          );
-                        })
-                        .finally(() => setSubmitting(false));
-                    }}
-                    className="neu-outset-sm w-full py-2.5 px-4 text-xs sm:text-sm font-semibold text-[var(--color-text-primary)] hover:text-primary-600 dark:hover:text-primary-400 transition-colors cursor-pointer min-h-[42px]"
-                  >
-                    {lang === 'en' ? 'Continue with Google' : 'Lanjutkan dengan Google'}
-                  </button>
                 </div>
               </form>
             </div>

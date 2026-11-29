@@ -3,27 +3,36 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDown,
+  ArrowLeft,
+  ArrowRight,
   ArrowUp,
   Check,
   Compass,
   Eye,
   EyeOff,
   Infinity as InfinityIcon,
+  Maximize2,
+  Moon,
   MoonStar,
   Pencil,
   Plus,
+  RotateCcw,
   Search,
   ShieldCheck,
   Sun,
   Trash2,
+  X,
 } from 'lucide-react';
 import { ZIKIR_TIME_LABELS, type Category, type TimeOfDay, type Zikir } from '../lib/validations/content';
 import { ZikirCard, type ArabicSize } from '../components/features/ZikirCard';
 import { ZikirEditorModal } from '../components/features/ZikirEditorModal';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
+import { useTheme } from '../context/ThemeContext';
 import { useUser } from '../context/UserContext';
 import { trackZikirComplete } from '../lib/api';
+import { translateDalilSource, translateDalilStatus } from '../lib/i18n';
+import { ClickableText } from '../components/features/ClickableText';
 
 interface ZikirPageProps {
   zikrs: Zikir[];
@@ -82,15 +91,74 @@ export function ZikirPage({
 }: ZikirPageProps) {
   const { lang, t, pick } = useLanguage();
   const isEn = lang === 'en';
+  const { theme, toggleTheme } = useTheme();
   const { recordActivity } = useUser();
   const { isAuthenticated, authFetch } = useAuth();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [arabicSize, setArabicSize] = useState<ArabicSize>('lg');
   const [showLatin, setShowLatin] = useState(true);
+  const [showMeaning, setShowMeaning] = useState(true);
+  const [focusMode, setFocusMode] = useState(false);
+  const [focusShowDalil, setFocusShowDalil] = useState(false);
+  const [autoCountEnabled, setAutoCountEnabled] = useState(false);
+  const [autoCountDelaySec, setAutoCountDelaySec] = useState(3);
+  const [prefsLoaded, setPrefsLoaded] = useState(false);
   const [countsById, setCountsById] = useState<Record<number, number>>({});
   const [activeZikirId, setActiveZikirId] = useState<number | null>(null);
   const completedAwardedRef = useRef<Set<number>>(new Set());
+
+  // Load saved focus/reading preferences & ?focus=1 query
+  useEffect(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('focus') === '1') {
+        setFocusMode(true);
+      }
+      const raw = window.localStorage.getItem('shahih-sunnah-zikir-focus-prefs');
+      if (raw) {
+        const parsed = JSON.parse(raw) as Partial<{
+          arabicSize: ArabicSize;
+          showLatin: boolean;
+          showMeaning: boolean;
+          autoCountEnabled: boolean;
+          autoCountDelaySec: number;
+        }>;
+        if (parsed.arabicSize === 'md' || parsed.arabicSize === 'lg' || parsed.arabicSize === 'xl') {
+          setArabicSize(parsed.arabicSize);
+        }
+        if (typeof parsed.showLatin === 'boolean') setShowLatin(parsed.showLatin);
+        if (typeof parsed.showMeaning === 'boolean') setShowMeaning(parsed.showMeaning);
+        if (typeof parsed.autoCountEnabled === 'boolean') setAutoCountEnabled(parsed.autoCountEnabled);
+        if (typeof parsed.autoCountDelaySec === 'number' && parsed.autoCountDelaySec >= 1 && parsed.autoCountDelaySec <= 15) {
+          setAutoCountDelaySec(parsed.autoCountDelaySec);
+        }
+      }
+    } catch {
+      // Ignore storage errors
+    } finally {
+      setPrefsLoaded(true);
+    }
+  }, []);
+
+  // Persist preferences to localStorage
+  useEffect(() => {
+    if (!prefsLoaded) return;
+    try {
+      window.localStorage.setItem(
+        'shahih-sunnah-zikir-focus-prefs',
+        JSON.stringify({
+          arabicSize,
+          showLatin,
+          showMeaning,
+          autoCountEnabled,
+          autoCountDelaySec,
+        })
+      );
+    } catch {
+      // Ignore storage errors
+    }
+  }, [prefsLoaded, arabicSize, showLatin, showMeaning, autoCountEnabled, autoCountDelaySec]);
 
   // In-page Admin CRUD state (only active when admin is logged in)
   const [adminZikrs, setAdminZikrs] = useState<Zikir[] | null>(null);
@@ -158,7 +226,38 @@ export function ZikirPage({
     const q = searchQuery.trim().toLowerCase();
     return tabZikrs.filter((item) => {
       if (!q) return true;
-      return (
+      // Auto-count timer in Focus Mode
+  useEffect(() => {
+    if (!focusMode || !autoCountEnabled || !activeZikir || activeCompleted) return;
+    const timer = window.setInterval(() => {
+      handleIncrement(activeZikir);
+    }, autoCountDelaySec * 1000);
+    return () => window.clearInterval(timer);
+  }, [focusMode, autoCountEnabled, activeZikir, activeCompleted, autoCountDelaySec, handleIncrement]);
+
+  // Keyboard navigation in Focus Mode
+  useEffect(() => {
+    if (!focusMode) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        setFocusShowDalil(false);
+        handlePrevZikir();
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        setFocusShowDalil(false);
+        handleNextZikir();
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        setAutoCountEnabled(false);
+        setFocusMode(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [focusMode, handlePrevZikir, handleNextZikir]);
+
+  return (
         item.title.toLowerCase().includes(q) ||
         (item.titleEn || '').toLowerCase().includes(q) ||
         item.translation.toLowerCase().includes(q) ||
@@ -342,6 +441,68 @@ export function ZikirPage({
     ? !activeUnlimited && activeCount >= activeZikir.repeatCount
     : false;
 
+  // Auto-count timer in Focus Mode
+  useEffect(() => {
+    if (!focusMode || !autoCountEnabled || !activeZikir || activeCompleted) return;
+    const timer = window.setInterval(() => {
+      handleIncrement(activeZikir);
+    }, autoCountDelaySec * 1000);
+    return () => window.clearInterval(timer);
+  }, [focusMode, autoCountEnabled, activeZikir, activeCompleted, autoCountDelaySec, handleIncrement]);
+
+  // Keyboard navigation in Focus Mode
+  useEffect(() => {
+    if (!focusMode) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        setFocusShowDalil(false);
+        handlePrevZikir();
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        setFocusShowDalil(false);
+        handleNextZikir();
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        setAutoCountEnabled(false);
+        setFocusMode(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [focusMode, handlePrevZikir, handleNextZikir]);
+
+  // Auto-count timer in Focus Mode
+  useEffect(() => {
+    if (!focusMode || !autoCountEnabled || !activeZikir || activeCompleted) return;
+    const timer = window.setInterval(() => {
+      handleIncrement(activeZikir);
+    }, autoCountDelaySec * 1000);
+    return () => window.clearInterval(timer);
+  }, [focusMode, autoCountEnabled, activeZikir, activeCompleted, autoCountDelaySec, handleIncrement]);
+
+  // Keyboard navigation in Focus Mode
+  useEffect(() => {
+    if (!focusMode) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        setFocusShowDalil(false);
+        handlePrevZikir();
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        setFocusShowDalil(false);
+        handleNextZikir();
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        setAutoCountEnabled(false);
+        setFocusMode(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [focusMode, handlePrevZikir, handleNextZikir]);
+
   return (
     <div className="space-y-8 pb-24">
       {/* Page Header, Tabs & Progress Bar */}
@@ -370,7 +531,38 @@ export function ZikirPage({
           >
             {ZIKIR_TABS.map((tab) => {
               const selected = activeTab === tab.id;
-              return (
+              // Auto-count timer in Focus Mode
+  useEffect(() => {
+    if (!focusMode || !autoCountEnabled || !activeZikir || activeCompleted) return;
+    const timer = window.setInterval(() => {
+      handleIncrement(activeZikir);
+    }, autoCountDelaySec * 1000);
+    return () => window.clearInterval(timer);
+  }, [focusMode, autoCountEnabled, activeZikir, activeCompleted, autoCountDelaySec, handleIncrement]);
+
+  // Keyboard navigation in Focus Mode
+  useEffect(() => {
+    if (!focusMode) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        setFocusShowDalil(false);
+        handlePrevZikir();
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        setFocusShowDalil(false);
+        handleNextZikir();
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        setAutoCountEnabled(false);
+        setFocusMode(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [focusMode, handlePrevZikir, handleNextZikir]);
+
+  return (
                 <button
                   key={tab.id}
                   type="button"
@@ -391,33 +583,6 @@ export function ZikirPage({
             })}
           </div>
         </div>
-
-        {/* Reading Progress Bar for Active Category (especially Pagi & Petang) */}
-        {progressTabTotal > 0 && (
-          <div className="neu-inset-sm p-4 space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold">
-              <span className="text-[var(--color-text-secondary)]">
-                {t.zikir.progressLabel} · {ZIKIR_TIME_LABELS[activeTab][lang]}
-              </span>
-              <span className="font-mono tabular-nums text-primary-600 dark:text-primary-400">
-                {completedTabCount} / {progressTabTotal} {t.zikir.completed} ({progressPct}%)
-              </span>
-            </div>
-            <div
-              role="progressbar"
-              aria-valuenow={progressPct}
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-label={t.zikir.progressLabel}
-              className="h-2.5 w-full rounded-full bg-[var(--color-border)]/45 overflow-hidden"
-            >
-              <div
-                className="h-full rounded-full bg-primary-600 transition-all duration-300"
-                style={{ width: `${progressPct}%` }}
-              />
-            </div>
-          </div>
-        )}
 
         {/* Reading Comfort Toolbar */}
         <div className="pt-2 border-t border-[var(--color-border)]/60 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4">
@@ -454,6 +619,18 @@ export function ZikirPage({
 
             <button
               type="button"
+              onClick={() => {
+                setFocusShowDalil(false);
+                setFocusMode(true);
+              }}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg bg-primary-600 hover:bg-primary-700 text-white transition-colors whitespace-nowrap cursor-pointer min-h-[40px]"
+            >
+              <Maximize2 className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>{isEn ? 'Focus Mode' : 'Mode Fokus'}</span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => setShowLatin((v) => !v)}
               className={`px-3.5 py-2 text-xs font-semibold rounded-lg transition-all whitespace-nowrap cursor-pointer min-h-[40px] ${
                 showLatin
@@ -462,6 +639,24 @@ export function ZikirPage({
               }`}
             >
               {showLatin ? t.zikir.hideLatin : t.zikir.showLatin}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowMeaning((v) => !v)}
+              className={`px-3.5 py-2 text-xs font-semibold rounded-lg transition-all whitespace-nowrap cursor-pointer min-h-[40px] ${
+                showMeaning
+                  ? 'neu-inset-sm text-primary-600 dark:text-primary-400'
+                  : 'neu-outset-sm text-[var(--color-text-secondary)]'
+              }`}
+            >
+              {showMeaning
+                ? isEn
+                  ? 'Hide Meaning'
+                  : 'Sembunyikan Arti'
+                : isEn
+                  ? 'Show Meaning'
+                  : 'Tampilkan Arti'}
             </button>
 
             <div className="flex items-center gap-2">
@@ -571,6 +766,7 @@ export function ZikirPage({
                 categoryNameEn={cat?.nameEn}
                 arabicSize={arabicSize}
                 showLatin={showLatin}
+                showMeaning={showMeaning}
                 index={index}
                 count={countsById[zikir.id] ?? 0}
                 isActive={activeZikir?.id === zikir.id}
@@ -668,9 +864,26 @@ export function ZikirPage({
       {activeZikir && !loading && !error && (
         <div
           aria-label={lang === 'en' ? 'Dhikr quick action controls' : 'Kontrol cepat zikir'}
-          className="fixed bottom-4 inset-x-0 z-20 px-4 pointer-events-none"
+          className="fixed bottom-4 inset-x-0 z-20 px-4 pointer-events-none border-2 border-blue-500"
         >
-          <div className="max-w-[760px] mx-auto neu-outset bg-[var(--color-surface)]/95 backdrop-blur-md px-3.5 py-2.5 flex items-center justify-between gap-2.5 pointer-events-auto border border-[var(--color-border)]/70">
+          <div className="max-w-[760px] mx-auto neu-outset bg-[var(--color-surface)]/95 backdrop-blur-md overflow-hidden pointer-events-auto border border-[var(--color-border)]/70">
+            {progressTabTotal > 0 && (
+              <div
+                role="progressbar"
+                aria-valuenow={progressPct}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-label={`${t.zikir.progressLabel} (${progressPct}%)`}
+                title={`${completedTabCount} / ${progressTabTotal} ${t.zikir.completed} (${progressPct}%)`}
+                className="h-1.5 w-full bg-[var(--color-border)]/45 overflow-hidden"
+              >
+                <div
+                  className="h-full bg-primary-600 transition-all duration-300"
+                  style={{ width: `${progressPct}%` }}
+                />
+              </div>
+            )}
+            <div className="px-3.5 py-2.5 flex items-center justify-between gap-2.5">
             <div className="min-w-0 flex-1">
               <p className="text-[11px] font-medium text-[var(--color-text-secondary)] truncate">
                 #{activeZikirIndex + 1} · {pick(activeZikir.title, activeZikir.titleEn)}
@@ -727,6 +940,7 @@ export function ZikirPage({
                 <ArrowDown className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
+            </div>
           </div>
         </div>
       )}
@@ -744,6 +958,291 @@ export function ZikirPage({
           showCrudToast(msg);
         }}
       />
+
+      {/* Mode Fokus Zikir (1 Screen, 1 Zikir) */}
+      {focusMode && activeZikir && (
+        <div className="fixed inset-0 z-50 bg-[var(--color-surface)] text-[var(--color-text-primary)] overflow-y-auto flex flex-col">
+          {/* Top Bar: Theme/Category Switcher + Dark/Light + Exit */}
+          <div className="sticky top-0 z-10 border-b border-[var(--color-border)] bg-[var(--color-surface)]/95 backdrop-blur-md px-4 py-3">
+            <div className="max-w-3xl mx-auto flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 overflow-x-auto py-1 px-1.5">
+                {(['pagi', 'petang', 'setelah-sholat', 'umum', 'khusus'] as TimeOfDay[]).map((tabId) => {
+                  const active = activeTab === tabId;
+                  return (
+                    <button
+                      key={tabId}
+                      type="button"
+                      onClick={() => {
+                        onChangeTab(tabId);
+                        setFocusShowDalil(false);
+                      }}
+                      className={`px-3 py-1.5 text-xs font-semibold rounded-lg whitespace-nowrap cursor-pointer transition-colors ${
+                        active
+                          ? 'bg-primary-600 text-white'
+                          : 'neu-outset-sm text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]'
+                      }`}
+                    >
+                      {ZIKIR_TIME_LABELS[tabId][lang]}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={toggleTheme}
+                  aria-label={isEn ? 'Toggle theme' : 'Ganti tema'}
+                  className="neu-outset-sm p-2 text-[var(--color-text-primary)] cursor-pointer"
+                >
+                  {theme === 'dark' ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-primary-600" />}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAutoCountEnabled(false);
+                    setFocusMode(false);
+                  }}
+                  aria-label={isEn ? 'Exit focus mode' : 'Keluar mode fokus'}
+                  className="neu-outset-sm inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-[var(--color-text-primary)] cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                  <span>{isEn ? 'Exit' : 'Keluar'}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Main 1-Zikir Content */}
+          <div className="flex-1 max-w-3xl w-full mx-auto px-4 py-6 sm:py-8 flex flex-col justify-between gap-6">
+            <div className="neu-outset p-5 sm:p-8 space-y-5">
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-xs font-mono font-semibold text-primary-600 dark:text-primary-400">
+                  #{activeZikirIndex + 1} / {filteredZikrs.length} · {ZIKIR_TIME_LABELS[activeTab][lang]}
+                </span>
+                <span className="text-xs font-mono font-bold text-[var(--color-text-primary)]">
+                  {activeUnlimited
+                    ? `${activeCount} (${t.zikir.unlimited})`
+                    : `${activeCount} / ${activeZikir.repeatCount}`}
+                </span>
+              </div>
+
+              <h2 className="text-lg sm:text-xl font-bold text-[var(--color-text-primary)]">
+                {pick(activeZikir.title, activeZikir.titleEn)}
+              </h2>
+
+              <p
+                dir="rtl"
+                className={`font-arabic text-right text-[var(--color-text-primary)] ${
+                  arabicSize === 'md'
+                    ? 'text-2xl sm:text-[1.75rem] leading-[2.25]'
+                    : arabicSize === 'xl'
+                      ? 'text-[2.1rem] sm:text-[2.6rem] leading-[2.35]'
+                      : 'text-3xl sm:text-[2.15rem] leading-[2.3]'
+                }`}
+              >
+                {activeZikir.arabicText}
+              </p>
+
+              {showLatin && activeZikir.latinText && (
+                <p className="text-sm sm:text-base italic leading-relaxed text-[var(--color-text-secondary)]">
+                  {activeZikir.latinText}
+                </p>
+              )}
+
+              {showMeaning && (
+                <p className="font-prose text-base sm:text-[1.0625rem] leading-relaxed text-[var(--color-text-primary)]">
+                  <ClickableText text={pick(activeZikir.translation, activeZikir.translationEn)} />
+                </p>
+              )}
+
+              {/* Dalil Toggle (Default Hidden) */}
+              <div className="pt-2 border-t border-[var(--color-border)]/50">
+                <button
+                  type="button"
+                  onClick={() => setFocusShowDalil((v) => !v)}
+                  className="neu-outset-sm px-3.5 py-2 text-xs font-semibold text-accent-600 dark:text-accent-400 cursor-pointer"
+                >
+                  {focusShowDalil
+                    ? isEn
+                      ? 'Hide Dalil'
+                      : 'Sembunyikan Dalil'
+                    : isEn
+                      ? 'Show Dalil'
+                      : 'Tampilkan Dalil'}
+                </button>
+
+                {focusShowDalil && (
+                  <div className="neu-inset-sm mt-3 p-4 space-y-2 text-xs sm:text-sm">
+                    <p className="font-semibold text-[var(--color-text-secondary)]">
+                      {translateDalilSource(activeZikir.dalilSource || activeZikir.reference, lang)}
+                      {activeZikir.dalilStatus ? ` · ${translateDalilStatus(activeZikir.dalilStatus, lang)}` : ''}
+                    </p>
+                    <p className="font-prose text-[var(--color-text-primary)] leading-relaxed">
+                      <ClickableText
+                        text={pick(activeZikir.dalilText || activeZikir.reference, activeZikir.dalilTextEn)}
+                      />
+                    </p>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Focus Mode Controls */}
+            <div className="neu-outset p-4 space-y-4">
+              {/* Primary Action Row: Prev | Hasil Count + Reset | Tombol Hitung + Next */}
+              <div className="flex items-center justify-between gap-2 sm:gap-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFocusShowDalil(false);
+                    handlePrevZikir();
+                  }}
+                  aria-label={isEn ? 'Previous dhikr' : 'Zikir sebelumnya'}
+                  className="neu-outset-sm p-3 text-[var(--color-text-primary)] hover:text-primary-600 cursor-pointer shrink-0"
+                >
+                  <ArrowLeft className="w-5 h-5" />
+                </button>
+
+                <div className="flex items-center justify-center gap-2 flex-1 min-w-0">
+                  <div
+                    aria-label={isEn ? 'Dhikr count result' : 'Hasil hitungan zikir'}
+                    className="neu-inset-sm px-3.5 py-2.5 text-sm font-mono font-bold tabular-nums text-[var(--color-text-primary)] whitespace-nowrap"
+                  >
+                    {activeUnlimited
+                      ? `${activeCount}`
+                      : `${activeCount} / ${activeZikir.repeatCount}`}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => handleReset(activeZikir.id)}
+                    aria-label={isEn ? 'Reset count' : 'Reset hitungan'}
+                    title={isEn ? 'Reset count' : 'Reset hitungan'}
+                    className="neu-outset-sm p-3 text-[var(--color-text-secondary)] hover:text-red-600 cursor-pointer shrink-0"
+                  >
+                    <RotateCcw className="w-4 h-4" />
+                  </button>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => handleIncrement(activeZikir)}
+                    disabled={activeCompleted}
+                    className={`py-3 px-4 sm:px-5 rounded-xl text-sm font-bold transition-all cursor-pointer whitespace-nowrap ${
+                      activeCompleted
+                        ? 'neu-inset-sm text-primary-600 dark:text-primary-400 cursor-default'
+                        : 'bg-primary-600 hover:bg-primary-700 text-white shadow-sm'
+                    }`}
+                  >
+                    {activeCompleted
+                      ? isEn
+                        ? 'Completed'
+                        : 'Selesai'
+                      : t.zikir.countTrigger}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFocusShowDalil(false);
+                      handleNextZikir();
+                    }}
+                    aria-label={isEn ? 'Next dhikr' : 'Zikir berikutnya'}
+                    className="neu-outset-sm p-3 text-[var(--color-text-primary)] hover:text-primary-600 cursor-pointer shrink-0"
+                  >
+                    <ArrowRight className="w-5 h-5" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Preferences Row: Font size, Hide Meaning, Latin, Auto-count + Delay */}
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[var(--color-border)]/50 text-xs">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {(['md', 'lg', 'xl'] as ArabicSize[]).map((sz) => (
+                    <button
+                      key={sz}
+                      type="button"
+                      onClick={() => setArabicSize(sz)}
+                      className={`px-2.5 py-1.5 rounded-lg font-semibold cursor-pointer ${
+                        arabicSize === sz
+                          ? 'neu-inset-sm text-primary-600 dark:text-primary-400'
+                          : 'neu-outset-sm text-[var(--color-text-secondary)]'
+                      }`}
+                    >
+                      {sz.toUpperCase()}
+                    </button>
+                  ))}
+
+                  <button
+                    type="button"
+                    onClick={() => setShowLatin((v) => !v)}
+                    className={`px-2.5 py-1.5 rounded-lg font-semibold cursor-pointer ${
+                      showLatin
+                        ? 'neu-inset-sm text-primary-600 dark:text-primary-400'
+                        : 'neu-outset-sm text-[var(--color-text-secondary)]'
+                    }`}
+                  >
+                    Latin
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setShowMeaning((v) => !v)}
+                    className={`px-2.5 py-1.5 rounded-lg font-semibold cursor-pointer ${
+                      showMeaning
+                        ? 'neu-inset-sm text-primary-600 dark:text-primary-400'
+                        : 'neu-outset-sm text-[var(--color-text-secondary)]'
+                    }`}
+                  >
+                    {showMeaning
+                      ? isEn
+                        ? 'Hide Meaning'
+                        : 'Sembunyikan Arti'
+                      : isEn
+                        ? 'Show Meaning'
+                        : 'Tampilkan Arti'}
+                  </button>
+                </div>
+
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setAutoCountEnabled((v) => !v)}
+                    className={`px-2.5 py-1.5 rounded-lg font-semibold cursor-pointer ${
+                      autoCountEnabled
+                        ? 'bg-primary-600 text-white'
+                        : 'neu-outset-sm text-[var(--color-text-secondary)]'
+                    }`}
+                  >
+                    {isEn ? 'Auto' : 'Otomatis'}: {autoCountEnabled ? 'ON' : 'OFF'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAutoCountDelaySec((d) => Math.max(1, d - 1))}
+                    aria-label="Kurangi delay"
+                    className="neu-outset-sm px-2 py-1.5 font-mono font-bold cursor-pointer"
+                  >
+                    -
+                  </button>
+                  <span className="font-mono font-semibold text-[var(--color-text-primary)] min-w-[2.2rem] text-center">
+                    {autoCountDelaySec}s
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setAutoCountDelaySec((d) => Math.min(15, d + 1))}
+                    aria-label="Tambah delay"
+                    className="neu-outset-sm px-2 py-1.5 font-mono font-bold cursor-pointer"
+                  >
+                    +
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

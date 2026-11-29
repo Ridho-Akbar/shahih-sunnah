@@ -25,11 +25,7 @@ function getSigningKey(): Buffer {
 }
 
 export function getAuthorizedAdminEmails(): string[] {
-  const raw = process.env.ADMIN_EMAIL?.trim() || 'ridho8977@gmail.com';
-  return raw
-    .split(',')
-    .map((e) => e.trim().toLowerCase())
-    .filter(Boolean);
+  return ['ridho8977@gmail.com'];
 }
 
 export async function getAdminAuthStatus(): Promise<{

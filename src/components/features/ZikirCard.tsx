@@ -16,6 +16,7 @@ interface ZikirCardProps {
   categoryNameEn?: string;
   arabicSize: ArabicSize;
   showLatin: boolean;
+  showMeaning?: boolean;
   index: number;
   count: number;
   isActive: boolean;
@@ -37,6 +38,7 @@ export function ZikirCard({
   categoryNameEn,
   arabicSize,
   showLatin,
+  showMeaning = true,
   index,
   count,
   isActive,
@@ -233,9 +235,11 @@ export function ZikirCard({
 
       {/* Translation */}
       <div className="mt-5 max-w-prose">
-        <p className="font-prose text-base sm:text-[1.0625rem] leading-relaxed text-[var(--color-text-primary)]">
-          <ClickableText text={displayTranslation} />
-        </p>
+        {showMeaning && (
+          <p className="font-prose text-base sm:text-[1.0625rem] leading-relaxed text-[var(--color-text-primary)]">
+            <ClickableText text={displayTranslation} />
+          </p>
+        )}
         {displaySource && (
           <p className="mt-3 text-xs font-medium text-[var(--color-text-secondary)]">
             <ClickableText text={displaySource} />

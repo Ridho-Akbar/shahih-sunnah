@@ -1,5 +1,5 @@
 import { asc, desc, eq, sql } from 'drizzle-orm';
-import { db } from './index.ts';
+import { db, withRetry } from './index.ts';
 import {
   adminCredentials,
   analyticsStats,
@@ -401,7 +401,7 @@ export async function ensureSeeded(): Promise<void> {
         );
       }
     })().catch((err) => {
-      seedPromise = null;
+      seedPromise = null; // reset so next caller can retry
       console.error('Database initial seed failed:', err);
       throw new Error('Database initialization failed. Please try again later.', { cause: err });
     });
@@ -413,9 +413,11 @@ export async function ensureSeeded(): Promise<void> {
 
 export async function listCategories(): Promise<Category[]> {
   try {
-    await ensureSeeded();
-    const rows = await db.select().from(categories).orderBy(asc(categories.id));
-    return rows.map(mapCategory);
+    return await withRetry(async () => {
+      await ensureSeeded();
+      const rows = await db.select().from(categories).orderBy(asc(categories.id));
+      return rows.map(mapCategory);
+    });
   } catch (error) {
     console.error('listCategories failed:', error);
     throw new Error('Database query failed. Please try again later.', { cause: error });
@@ -534,15 +536,17 @@ export async function listZikrs(options?: {
   timeOfDay?: TimeOfDay;
 }): Promise<Zikir[]> {
   try {
-    await ensureSeeded();
-    const rows = await db.select().from(zikrs).orderBy(asc(zikrs.id));
-    return rows
-      .filter((z) => {
-        if (!options?.includeUnpublished && !z.isPublished) return false;
-        if (options?.timeOfDay && z.timeOfDay !== options.timeOfDay) return false;
-        return true;
-      })
-      .map(mapZikir);
+    return await withRetry(async () => {
+      await ensureSeeded();
+      const rows = await db.select().from(zikrs).orderBy(asc(zikrs.id));
+      return rows
+        .filter((z) => {
+          if (!options?.includeUnpublished && !z.isPublished) return false;
+          if (options?.timeOfDay && z.timeOfDay !== options.timeOfDay) return false;
+          return true;
+        })
+        .map(mapZikir);
+    });
   } catch (error) {
     console.error('listZikrs failed:', error);
     throw new Error('Database query failed. Please try again later.', { cause: error });
@@ -637,15 +641,17 @@ export async function listHadiths(options?: {
   categoryId?: number;
 }): Promise<Hadith[]> {
   try {
-    await ensureSeeded();
-    const rows = await db.select().from(hadiths).orderBy(desc(hadiths.id));
-    return rows
-      .filter((h) => {
-        if (!options?.includeUnpublished && !h.isPublished) return false;
-        if (options?.categoryId && h.categoryId !== options.categoryId) return false;
-        return true;
-      })
-      .map(mapHadith);
+    return await withRetry(async () => {
+      await ensureSeeded();
+      const rows = await db.select().from(hadiths).orderBy(desc(hadiths.id));
+      return rows
+        .filter((h) => {
+          if (!options?.includeUnpublished && !h.isPublished) return false;
+          if (options?.categoryId && h.categoryId !== options.categoryId) return false;
+          return true;
+        })
+        .map(mapHadith);
+    });
   } catch (error) {
     console.error('listHadiths failed:', error);
     throw new Error('Database query failed. Please try again later.', { cause: error });
@@ -736,15 +742,17 @@ export async function listBlogs(options?: {
   categoryId?: number;
 }): Promise<BlogPost[]> {
   try {
-    await ensureSeeded();
-    const rows = await db.select().from(blogs).orderBy(desc(blogs.id));
-    return rows
-      .filter((b) => {
-        if (!options?.includeUnpublished && !b.isPublished) return false;
-        if (options?.categoryId && b.categoryId !== options.categoryId) return false;
-        return true;
-      })
-      .map(mapBlog);
+    return await withRetry(async () => {
+      await ensureSeeded();
+      const rows = await db.select().from(blogs).orderBy(desc(blogs.id));
+      return rows
+        .filter((b) => {
+          if (!options?.includeUnpublished && !b.isPublished) return false;
+          if (options?.categoryId && b.categoryId !== options.categoryId) return false;
+          return true;
+        })
+        .map(mapBlog);
+    });
   } catch (error) {
     console.error('listBlogs failed:', error);
     throw new Error('Database query failed. Please try again later.', { cause: error });
@@ -858,18 +866,20 @@ export async function listSunnahGuides(options?: {
   guideType?: SunnahGuideType;
 }): Promise<SunnahGuideItem[]> {
   try {
-    await ensureSeeded();
-    const rows = await db
-      .select()
-      .from(sunnahGuides)
-      .orderBy(asc(sunnahGuides.stepOrder), asc(sunnahGuides.id));
-    return rows
-      .filter((s) => {
-        if (!options?.includeUnpublished && !s.isPublished) return false;
-        if (options?.guideType && s.guideType !== options.guideType) return false;
-        return true;
-      })
-      .map(mapSunnah);
+    return await withRetry(async () => {
+      await ensureSeeded();
+      const rows = await db
+        .select()
+        .from(sunnahGuides)
+        .orderBy(asc(sunnahGuides.stepOrder), asc(sunnahGuides.id));
+      return rows
+        .filter((s) => {
+          if (!options?.includeUnpublished && !s.isPublished) return false;
+          if (options?.guideType && s.guideType !== options.guideType) return false;
+          return true;
+        })
+        .map(mapSunnah);
+    });
   } catch (error) {
     console.error('listSunnahGuides failed:', error);
     throw new Error('Database query failed. Please try again later.', { cause: error });
@@ -959,11 +969,13 @@ export async function listFigures(options?: {
   includeUnpublished?: boolean;
 }): Promise<ScholarFigure[]> {
   try {
-    await ensureSeeded();
-    const rows = await db.select().from(scholarFigures).orderBy(asc(scholarFigures.id));
-    return rows
-      .filter((f) => options?.includeUnpublished || f.isPublished)
-      .map(mapFigure);
+    return await withRetry(async () => {
+      await ensureSeeded();
+      const rows = await db.select().from(scholarFigures).orderBy(asc(scholarFigures.id));
+      return rows
+        .filter((f) => options?.includeUnpublished || f.isPublished)
+        .map(mapFigure);
+    });
   } catch (error) {
     console.error('listFigures failed:', error);
     throw new Error('Database query failed. Please try again later.', { cause: error });
@@ -1106,14 +1118,14 @@ export async function findUserByUsername(username: string): Promise<StoredUserRe
   try {
     await ensureSeeded();
     const normalized = username.trim().toLowerCase();
-    const rows = await db.select().from(users);
-    const match = rows.find((u) => u.username.toLowerCase() === normalized);
-    return match ? mapUserRecord(match) : undefined;
+    const rows = await db.select().from(users).where(eq(users.username, normalized)).limit(1);
+    return rows[0] ? mapUserRecord(rows[0]) : undefined;
   } catch (error) {
     console.error('findUserByUsername failed:', error);
     throw new Error('Database query failed. Please try again later.', { cause: error });
   }
 }
+// sudah? 
 
 export async function createUserAccount(input: {
   username: string;
@@ -1151,13 +1163,15 @@ export async function createUserAccount(input: {
 
 export async function listLeaderboard(limit = 30): Promise<PublicLeaderboardUser[]> {
   try {
-    await ensureSeeded();
-    const rows = await db
-      .select()
-      .from(users)
-      .orderBy(desc(users.points), desc(users.streakDays), desc(users.zikirCompleted), asc(users.id))
-      .limit(limit);
-    return rows.map((u) => toPublicUser(mapUserRecord(u)));
+    return await withRetry(async () => {
+      await ensureSeeded();
+      const rows = await db
+        .select()
+        .from(users)
+        .orderBy(desc(users.points), desc(users.streakDays), desc(users.zikirCompleted), asc(users.id))
+        .limit(limit);
+      return rows.map((u) => toPublicUser(mapUserRecord(u)));
+    });
   } catch (error) {
     console.error('listLeaderboard failed:', error);
     throw new Error('Database query failed. Please try again later.', { cause: error });
