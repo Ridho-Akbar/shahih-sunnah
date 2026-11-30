@@ -860,91 +860,6 @@ export function ZikirPage({
         </div>
       )}
 
-      {/* Ergonomic Floating Bottom Action Dock: +1 Count Trigger right next to Next Dhikr button */}
-      {activeZikir && !loading && !error && (
-        <div
-          aria-label={lang === 'en' ? 'Dhikr quick action controls' : 'Kontrol cepat zikir'}
-          className="fixed bottom-4 inset-x-0 z-20 px-4 pointer-events-none border-2 border-blue-500"
-        >
-          <div className="max-w-[760px] mx-auto neu-outset bg-[var(--color-surface)]/95 backdrop-blur-md overflow-hidden pointer-events-auto border border-[var(--color-border)]/70">
-            {progressTabTotal > 0 && (
-              <div
-                role="progressbar"
-                aria-valuenow={progressPct}
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-label={`${t.zikir.progressLabel} (${progressPct}%)`}
-                title={`${completedTabCount} / ${progressTabTotal} ${t.zikir.completed} (${progressPct}%)`}
-                className="h-1.5 w-full bg-[var(--color-border)]/45 overflow-hidden"
-              >
-                <div
-                  className="h-full bg-primary-600 transition-all duration-300"
-                  style={{ width: `${progressPct}%` }}
-                />
-              </div>
-            )}
-            <div className="px-3.5 py-2.5 flex items-center justify-between gap-2.5">
-            <div className="min-w-0 flex-1">
-              <p className="text-[11px] font-medium text-[var(--color-text-secondary)] truncate">
-                #{activeZikirIndex + 1} · {pick(activeZikir.title, activeZikir.titleEn)}
-              </p>
-              <p className="text-xs sm:text-sm font-bold font-mono tabular-nums text-[var(--color-text-primary)]">
-                {activeUnlimited
-                  ? `${activeCount} (${t.zikir.unlimited})`
-                  : `${activeCount} / ${activeZikir.repeatCount}`}
-              </p>
-            </div>
-
-            <div className="flex items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={() => handleIncrement(activeZikir)}
-                disabled={activeCompleted}
-                className={`inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition-all cursor-pointer min-h-[42px] ${
-                  activeCompleted
-                    ? 'neu-inset-sm text-primary-600 dark:text-primary-400 cursor-default'
-                    : 'bg-primary-600 hover:bg-primary-700 text-white shadow-sm'
-                }`}
-              >
-                {activeCompleted ? (
-                  <>
-                    <Check className="w-4 h-4" aria-hidden="true" />
-                    <span>{t.zikir.completed}</span>
-                  </>
-                ) : (
-                  <>
-                    <Plus className="w-4 h-4" aria-hidden="true" />
-                    <span>{t.zikir.countTrigger}</span>
-                  </>
-                )}
-              </button>
-
-              <button
-                type="button"
-                onClick={handlePrevZikir}
-                aria-label={lang === 'en' ? 'Previous dhikr' : 'Zikir sebelumnya'}
-                title={lang === 'en' ? 'Previous dhikr' : 'Zikir sebelumnya'}
-                className="neu-outset-sm inline-flex items-center justify-center px-3 py-2 text-xs sm:text-sm font-semibold text-[var(--color-text-secondary)] hover:text-primary-600 dark:hover:text-primary-400 whitespace-nowrap cursor-pointer min-h-[42px]"
-              >
-                <ArrowUp className="w-4 h-4" aria-hidden="true" />
-              </button>
-
-              <button
-                type="button"
-                onClick={handleNextZikir}
-                aria-label={lang === 'en' ? 'Next dhikr' : 'Zikir berikutnya'}
-                className="neu-outset-sm inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 text-xs sm:text-sm font-semibold text-accent-600 dark:text-accent-400 hover:text-accent-700 dark:hover:text-accent-300 whitespace-nowrap cursor-pointer min-h-[42px]"
-              >
-                <span className="hidden sm:inline">{t.zikir.nextZikir}</span>
-                <span className="sm:hidden">{lang === 'en' ? 'Next' : 'Lanjut'}</span>
-                <ArrowDown className="w-4 h-4" aria-hidden="true" />
-              </button>
-            </div>
-            </div>
-          </div>
-        </div>
-      )}
-
       <ZikirEditorModal
         open={editorOpen}
         initialZikir={editingZikir}
@@ -1014,7 +929,7 @@ export function ZikirPage({
           </div>
 
           {/* Main 1-Zikir Content */}
-          <div className="flex-1 max-w-3xl w-full mx-auto px-4 py-6 sm:py-8 flex flex-col justify-between gap-6">
+          <div className="flex-1 max-w-3xl w-full mx-auto px-4 py-6 mb-40 sm:py-8 flex flex-col justify-between gap-6">
             <div className="neu-outset p-5 sm:p-8 space-y-5">
               <div className="flex items-center justify-between gap-3">
                 <span className="text-xs font-mono font-semibold text-primary-600 dark:text-primary-400">
@@ -1089,7 +1004,7 @@ export function ZikirPage({
             </div>
 
             {/* Focus Mode Controls */}
-            <div className="neu-outset p-4 space-y-4">
+            <div className="fixed bottom-0 inset-x-0 z-10 border-t border-[var(--color-border)] bg-[var(--color-surface)]/95 backdrop-blur-md px-4 py-3 neu-outset p-4 space-y-4">
               {/* Primary Action Row: Prev | Hasil Count + Reset | Tombol Hitung + Next */}
               <div className="flex items-center justify-between gap-2 sm:gap-3">
                 <button

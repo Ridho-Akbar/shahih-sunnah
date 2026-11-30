@@ -263,69 +263,6 @@ export function ZikirCard({
           {adminActions}
         </div>
       )}
-
-      {/* Ergonomic Bottom-Center Count View (away from bottom-right thumb trigger!) */}
-      <div className="mt-6 pt-5 border-t border-[var(--color-border)]/60 flex flex-col items-center justify-center gap-3 text-center">
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            onSelect();
-            onIncrement();
-          }}
-          disabled={isCompleted}
-          aria-label={
-            lang === 'en'
-              ? isUnlimited
-                ? `Increment ${displayTitle}`
-                : `Count ${displayTitle}`
-              : isUnlimited
-              ? `Tambah hitungan ${displayTitle}`
-              : `Hitung ${displayTitle}`
-          }
-          className={`neu-inset-sm px-6 py-3 min-w-[180px] transition-all cursor-pointer ${
-            isCompleted ? 'ring-1 ring-primary-500/50 cursor-default' : 'hover:scale-[1.01]'
-          }`}
-        >
-          <p className="text-[11px] font-medium text-[var(--color-text-secondary)]">
-            {isCompleted
-              ? t.zikir.completed
-              : isUnlimited
-              ? t.zikir.unlimited
-              : lang === 'en'
-              ? 'Current Count'
-              : 'Hitungan Bacaan'}
-          </p>
-          <p
-            className={`mt-0.5 font-mono text-2xl font-bold tabular-nums ${
-              isCompleted
-                ? 'text-primary-600 dark:text-primary-400'
-                : 'text-[var(--color-text-primary)]'
-            }`}
-          >
-            {isUnlimited ? `${count}` : `${count} / ${zikir.repeatCount}`}
-          </p>
-        </button>
-
-        <div className="flex items-center justify-center gap-3">
-          {count > 0 && (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onReset();
-              }}
-              aria-label={
-                lang === 'en' ? `Reset count for ${displayTitle}` : `Reset hitungan ${displayTitle}`
-              }
-              className="neu-outset-sm inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] transition-colors cursor-pointer min-h-[36px]"
-            >
-              <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>{t.zikir.reset}</span>
-            </button>
-          )}
-        </div>
-      </div>
     </article>
   );
 }

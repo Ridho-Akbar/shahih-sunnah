@@ -156,7 +156,9 @@ export function HomePage({
                 <MoonStar className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>{t.hero.eveningCta}</span>
               </button>
+            </div>
 
+            <div className="flex flex-wrap items-center gap-3">
               <button
                 type="button"
                 onClick={() => window.location.assign('/zikir?focus=1')}
@@ -165,9 +167,7 @@ export function HomePage({
                 <Sparkles className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>{lang === 'en' ? 'Focus Dhikr' : 'Mode Fokus Zikir'}</span>
               </button>
-            </div>
 
-            <div>
               <button
                 type="button"
                 onClick={() => onNavigate('/sunnah')}
@@ -243,7 +243,7 @@ export function HomePage({
               </div>
             </div>
 
-            <div className="rounded-xl border border-[var(--color-border)]/70 bg-[var(--color-surface-raised)]/60 p-4 sm:p-5 space-y-2 min-h-[120px] flex flex-col justify-between">
+            <div className="rounded-xl border border-[var(--color-border)]/70 bg-[var(--color-surface-raised)]/60 p-2 sm:p-5 space-y-2 min-h-[150px] md:min-h-[200px] flex flex-col justify-between">
               <p className="font-prose text-sm sm:text-[0.95rem] leading-relaxed text-[var(--color-text-primary)]">
                 <ClickableText text={lang === 'en' ? activeSlide.hadithEn : activeSlide.hadithId} />
               </p>
