@@ -623,10 +623,10 @@ export function ZikirPage({
                 setFocusShowDalil(false);
                 setFocusMode(true);
               }}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg bg-primary-600 hover:bg-primary-700 text-white transition-colors whitespace-nowrap cursor-pointer min-h-[40px]"
+              className="fixed bottom-20 right-4 sm:bottom-24 sm:right-6 z-40 inline-flex items-center gap-2 px-4 py-3 text-xs sm:text-sm font-semibold rounded-full bg-primary-600 hover:bg-primary-700 text-white shadow-lg transition-all whitespace-nowrap cursor-pointer"
             >
-              <Maximize2 className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>{isEn ? 'Focus Mode' : 'Mode Fokus'}</span>
+              <Moon className="w-4 h-4" aria-hidden="true" />
+              <span>{isEn ? 'Dhikr Mode' : 'Mode Zikir'}</span>
             </button>
 
             <button

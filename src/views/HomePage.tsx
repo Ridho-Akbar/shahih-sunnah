@@ -25,7 +25,6 @@ import { LivePrayerWidget } from '../components/features/LivePrayerWidget';
 import { QiblaCompassSection } from '../components/features/QiblaCompassSection';
 import { UstazMotivationSection } from '../components/features/UstazMotivationSection';
 import { KiatSection } from '../components/features/KiatSection';
-import { LeaderboardSection } from '../components/features/LeaderboardSection';
 import { useLanguage } from '../context/LanguageContext';
 import { translateCategoryName } from '../lib/i18n';
 
@@ -255,14 +254,14 @@ export function HomePage({
         </div>
       </section>
 
-      {/* Section 2: Contemporary Ustaz Motivation Directly Below Slideshow & Hadith */}
-      <UstazMotivationSection />
-
-      {/* Section 3: Grouped Practical Worship Utilities — Jadwal Sholat + Kompas (Ka'bah, Makkah, Madinah) */}
+      {/* Section 2: Grouped Practical Worship Utilities — Jadwal Sholat + Kompas (Ka'bah, Makkah, Madinah) */}
       <div className="space-y-8">
         <LivePrayerWidget />
         <QiblaCompassSection />
       </div>
+
+      {/* Section 3: Contemporary Ustaz Motivation */}
+      <UstazMotivationSection />
 
       {/* Section 4: Zikir Pagi, Petang (Paradise Morning & Evening Imagery + Hadiths), Setelah Sholat, Umum & Khusus */}
       <section aria-labelledby="section-zikir-harian">
@@ -482,9 +481,6 @@ export function HomePage({
           </article>
         </div>
       </section>
-
-      {/* Section 5: Embedded Optional Dhikr Leaderboard & Api Streak (Above Kiat-Kiat) */}
-      <LeaderboardSection />
 
       {/* Section 6: Keys to Paradise & Eternal Salvation (Kiat-Kiat Akhirat) */}
       <KiatSection />

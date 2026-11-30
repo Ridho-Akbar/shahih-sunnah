@@ -19,7 +19,6 @@ import { useTheme } from '../../context/ThemeContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { useUser } from '../../context/UserContext';
 import { BrandLogo } from '../ui/BrandLogo';
-import { StreakIcon } from '../ui/StreakIcon';
 import { GlobalSearchModal } from '../features/GlobalSearchModal';
 
 export type AppRoute =
@@ -249,25 +248,6 @@ export function Navbar({ currentPath, onNavigate }: NavbarProps) {
             >
               <Search className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span className="hidden lg:inline font-mono text-[11px] opacity-75">Ctrl+K</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => handleGo('/', 'peringkat')}
-              title={
-                lang === 'en'
-                  ? `Daily worship streak: ${streakDays} day(s)`
-                  : `Total Api Streak amalan harian: ${streakDays} hari`
-              }
-              aria-label={
-                lang === 'en' ? `Api Streak ${streakDays} days` : `Api Streak ${streakDays} hari`
-              }
-              className="neu-outset-sm inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-xs font-bold text-amber-600 dark:text-amber-400 hover:text-amber-700 dark:hover:text-amber-300 transition-colors whitespace-nowrap shrink-0 cursor-pointer min-h-[40px]"
-            >
-              <StreakIcon className="w-5 h-5 shrink-0" />
-              <span className="font-mono tabular-nums">{streakDays}</span>
-              <span className="hidden xl:inline text-[11px] font-semibold text-[var(--color-text-secondary)]">
-                {lang === 'en' ? 'Streak' : 'Streak'}
-              </span>
             </button>
 
             <div

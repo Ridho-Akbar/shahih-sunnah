@@ -146,35 +146,10 @@ export function UserProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const recordActivity = useCallback(
-    async (type: 'zikir' | 'sunnah'): Promise<PublicLeaderboardUser | null> => {
-      const updatedLocalStreak = saveBumpGuestStreak();
-      setGuestStreak(updatedLocalStreak);
-
-      if (!token) return null;
-      try {
-        const res = await fetch('/api/leaderboard/activity', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({ type }),
-        });
-        if (res.status === 401) {
-          setToken(null);
-          setUser(null);
-          setSavedHadithIds([]);
-          return null;
-        }
-        if (!res.ok) return null;
-        const data = (await res.json()) as { user: PublicLeaderboardUser };
-        setUser(data.user);
-        return data.user;
-      } catch {
-        return null;
-      }
+    async (_type: 'zikir' | 'sunnah'): Promise<PublicLeaderboardUser | null> => {
+      return null;
     },
-    [token]
+    []
   );
 
   const toggleUserBookmark = useCallback(

@@ -154,7 +154,7 @@ export function GlobalSearchModal({ open, onOpenChange, onNavigate }: GlobalSear
       onClick={() => onOpenChange(false)}
     >
       <div
-        className="w-full max-w-xl neu-outset bg-[var(--color-surface)] p-4 space-y-3 border border-[var(--color-border)]"
+        className="w-full max-w-xl rounded-2xl shadow-2xl bg-[var(--color-surface)] p-4 space-y-3"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center gap-2.5 neu-inset-sm px-3.5 py-2.5">
