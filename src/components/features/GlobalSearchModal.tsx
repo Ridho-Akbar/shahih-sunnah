@@ -149,81 +149,81 @@ export function GlobalSearchModal({ open, onOpenChange, onNavigate }: GlobalSear
   if (!open) return null;
 
   return (
+  <div
+    className="fixed inset-0 w-full h-screen z-[9999] bg-black/60 backdrop-blur-md flex items-start justify-center pt-16 sm:pt-24 px-4 transform-gpu"
+    onClick={() => onOpenChange(false)}
+  >
     <div
-      className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-start justify-center pt-16 sm:pt-24 px-4"
-      onClick={() => onOpenChange(false)}
+      className="w-full max-w-xl rounded-2xl shadow-2xl bg-[var(--color-surface)] p-4 space-y-3 relative z-10"
+      onClick={(e) => e.stopPropagation()}
     >
-      <div
-        className="w-full max-w-xl rounded-2xl shadow-2xl bg-[var(--color-surface)] p-4 space-y-3"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-center gap-2.5 neu-inset-sm px-3.5 py-2.5">
-          <Search className="w-4 h-4 text-[var(--color-text-secondary)] shrink-0" />
-          <input
-            ref={inputRef}
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={
-              isEn
-                ? 'Search dhikr, hadith, sunnah, blog, or page...'
-                : 'Cari zikir, hadis, sunnah, blog, atau halaman...'
-            }
-            className="w-full bg-transparent text-sm text-[var(--color-text-primary)] placeholder:text-[var(--color-text-secondary)]/70 focus:outline-none"
-          />
-          <button
-            type="button"
-            onClick={() => onOpenChange(false)}
-            aria-label={isEn ? 'Close search' : 'Tutup pencarian'}
-            className="p-1 text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
+      <div className="flex items-center gap-2.5 neu-inset-sm px-3.5 py-2.5">
+        <Search className="w-4 h-4 text-[var(--color-text-secondary)] shrink-0" />
+        <input
+          ref={inputRef}
+          type="text"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder={
+            isEn
+              ? 'Search dhikr, hadith, sunnah, blog, or page...'
+              : 'Cari zikir, hadis, sunnah, blog, atau halaman...'
+          }
+          className="w-full bg-transparent text-sm text-[var(--color-text-primary)] placeholder:text-[var(--color-text-secondary)]/70 focus:outline-none"
+        />
+        <button
+          type="button"
+          onClick={() => onOpenChange(false)}
+          aria-label={isEn ? 'Close search' : 'Tutup pencarian'}
+          className="p-1 text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] cursor-pointer"
+        >
+          <X className="w-4 h-4" />
+        </button>
+      </div>
 
-        <div className="max-h-80 overflow-y-auto divide-y divide-[var(--color-border)]/40">
-          {results.length === 0 ? (
-            <p className="py-8 text-center text-sm text-[var(--color-text-secondary)]">
-              {isEn ? 'No matching results found.' : 'Tidak ada hasil yang cocok.'}
-            </p>
-          ) : (
-            results.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => {
-                  onOpenChange(false);
-                  if (item.hrefOverride) {
-                    window.location.assign(item.hrefOverride);
-                  } else {
-                    onNavigate(item.path, item.sectionId);
-                  }
-                }}
-                className="w-full text-left px-3 py-2.5 hover:bg-[var(--color-border)]/25 rounded-lg transition-colors flex items-start justify-between gap-3 cursor-pointer"
-              >
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-semibold text-[var(--color-text-primary)] truncate">
-                    {item.title}
+      <div className="max-h-80 overflow-y-auto divide-y divide-[var(--color-border)]/40">
+        {results.length === 0 ? (
+          <p className="py-8 text-center text-sm text-[var(--color-text-secondary)]">
+            {isEn ? 'No matching results found.' : 'Tidak ada hasil yang cocok.'}
+          </p>
+        ) : (
+          results.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => {
+                onOpenChange(false);
+                if (item.hrefOverride) {
+                  window.location.assign(item.hrefOverride);
+                } else {
+                  onNavigate(item.path, item.sectionId);
+                }
+              }}
+              className="w-full text-left px-3 py-2.5 hover:bg-[var(--color-border)]/25 rounded-lg transition-colors flex items-start justify-between gap-3 cursor-pointer"
+            >
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-semibold text-[var(--color-text-primary)] truncate">
+                  {item.title}
+                </p>
+                {item.subtitle && (
+                  <p className="text-xs text-[var(--color-text-secondary)] truncate">
+                    {item.subtitle}
                   </p>
-                  {item.subtitle && (
-                    <p className="text-xs text-[var(--color-text-secondary)] truncate">
-                      {item.subtitle}
-                    </p>
-                  )}
-                </div>
-                <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md neu-inset-sm text-primary-600 dark:text-primary-400 shrink-0">
-                  {item.badge}
-                </span>
-              </button>
-            ))
-          )}
-        </div>
+                )}
+              </div>
+              <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md neu-inset-sm text-primary-600 dark:text-primary-400 shrink-0">
+                {item.badge}
+              </span>
+            </button>
+          ))
+        )}
+      </div>
 
-        <div className="pt-2 border-t border-[var(--color-border)]/50 flex items-center justify-between text-[11px] text-[var(--color-text-secondary)]">
-          <span>{isEn ? 'Select an item to navigate' : 'Pilih hasil untuk langsung menuju halaman'}</span>
-          <span className="hidden sm:inline font-mono">Ctrl + K</span>
-        </div>
+      <div className="pt-2 border-t border-[var(--color-border)]/50 flex items-center justify-between text-[11px] text-[var(--color-text-secondary)]">
+        <span>{isEn ? 'Select an item to navigate' : 'Pilih hasil untuk langsung menuju halaman'}</span>
+        <span className="hidden sm:inline font-mono">Ctrl + K</span>
       </div>
     </div>
-  );
+  </div>
+);
 }

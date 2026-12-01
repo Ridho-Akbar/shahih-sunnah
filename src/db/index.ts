@@ -1,113 +1,68 @@
-/**
- * Database connection pool and Drizzle ORM instance.
- *
- * Key design decisions:
- * - Pool is stored in a global so it survives Next.js hot-module-reload in dev.
- * - `db` is a Proxy that always routes queries through the **current** pool,
- *   so after `withRetry` replaces the pool the next query uses a fresh connection.
- * - `withRetry` detects transient errors, tears down the stale pool and waits
- *   before retrying with exponential back-off.
- */
-
-import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
-import { Pool, type PoolConfig } from 'pg';
+import { drizzle, type PostgresJsDatabase } from 'drizzle-orm/postgres-js';
+import postgres from 'postgres';
 import * as schema from './schema.ts';
 
-// ─── Global pool singleton (survives HMR) ────────────────────────────────────
-
 declare global {
-  var _postgresPool: Pool | undefined;
+  var _postgresClient: ReturnType<typeof postgres> | undefined;
 }
 
-// ─── Pool config ─────────────────────────────────────────────────────────────
-
-function buildPoolConfig(): PoolConfig {
+function buildClientConfig() {
   const databaseUrl = process.env.DATABASE_URL?.trim();
   if (!databaseUrl) {
-    throw new Error(
-      'Missing DATABASE_URL environment variable. Please set it in .env.local or .env'
-    );
+    throw new Error('Missing DATABASE_URL environment variable.');
   }
 
   let parsed: URL;
   try {
     parsed = new URL(databaseUrl);
   } catch {
-    throw new Error('Invalid DATABASE_URL format. Expected a valid PostgreSQL connection URI.');
+    throw new Error('Invalid DATABASE_URL format.');
   }
 
   if (parsed.protocol !== 'postgres:' && parsed.protocol !== 'postgresql:') {
-    throw new Error(
-      `Unsupported DATABASE_URL protocol "${parsed.protocol}". Expected "postgres:" or "postgresql:".`
-    );
+    throw new Error(`Unsupported DATABASE_URL protocol "${parsed.protocol}".`);
   }
 
   const isLocal = parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1';
 
   return {
-    host: parsed.hostname,
-    port: parsed.port ? Number(parsed.port) : 5432,
-    user: decodeURIComponent(parsed.username),
-    password: decodeURIComponent(parsed.password),
-    database: parsed.pathname.replace(/^\//, '') || 'postgres',
-    ...(isLocal ? {} : { ssl: { rejectUnauthorized: false } }),
-    // Conservative pool size for hosted free-tier DBs (Neon / Supabase)
-    // In serverless (Vercel), keep max=1 per lambda so we don't exhaust Supabase Pooler (port 6543)
+    prepare: false,
+    ssl: isLocal ? false : { rejectUnauthorized: false },
     max: process.env.VERCEL ? 1 : 5,
-    min: 0, // allow full drain so idle DB can pause
-    // Idle clients closed quickly so DB can auto-pause
-    idleTimeoutMillis: 10_000,
-    // Give the DB enough time to wake from auto-pause on first connect
-    connectionTimeoutMillis: 15_000,
-    // TCP keep-alive prevents silent drops on NAT/firewalls
-    keepAlive: true,
-    keepAliveInitialDelayMillis: 5_000,
-  };
+    idle_timeout: 10,
+    connect_timeout: 15,
+    keep_alive: true,
+  } as const;
 }
 
-function createNewPool(): Pool {
-  const pool = new Pool(buildPoolConfig());
+function createNewClient() {
+  const client = postgres(process.env.DATABASE_URL!, buildClientConfig());
 
-  pool.on('error', (err) => {
-    console.error('[DB] Idle client error (pool will be replaced on next request):', err.message);
-    // Poison the global so getPool() rebuilds it on the next request.
-    global._postgresPool = undefined;
+  client.on('error', (err) => {
+    console.error('[DB] Client error:', err.message);
+    global._postgresClient = undefined;
   });
 
-  return pool;
+  return client;
 }
 
-/** Returns the active pool, lazily creating a fresh one when needed. */
-export function getPool(): Pool {
-  if (!global._postgresPool) {
-    global._postgresPool = createNewPool();
+export function getClient() {
+  if (!global._postgresClient) {
+    global._postgresClient = createNewClient();
   }
-  return global._postgresPool;
+  return global._postgresClient;
 }
 
-// ─── Live drizzle proxy ───────────────────────────────────────────────────────
-
-/**
- * Instead of caching `drizzle(pool)` once at module load, we create a Proxy
- * that forwards every property access to a freshly created drizzle instance
- * bound to the **current** pool. This means that after `withRetry` replaces
- * the pool, the very next ORM call automatically uses the new pool.
- *
- * The overhead of `drizzle(getPool())` is negligible – it doesn't open any
- * connections; it just wraps the pool.
- */
 function makeLiveDb() {
-  return new Proxy({} as NodePgDatabase<typeof schema>, {
+  return new Proxy({} as PostgresJsDatabase<typeof schema>, {
     get(_target, prop) {
-      const freshDb = drizzle(getPool(), { schema });
+      const freshDb = drizzle(getClient(), { schema });
       return (freshDb as unknown as Record<string | symbol, unknown>)[prop];
     },
   });
 }
 
-export const db: NodePgDatabase<typeof schema> = makeLiveDb();
-
-// ─── withRetry ────────────────────────────────────────────────────────────────
+export const db: PostgresJsDatabase<typeof schema> = makeLiveDb();
 
 const TRANSIENT_PATTERNS = [
   'Connection terminated',
@@ -115,7 +70,7 @@ const TRANSIENT_PATTERNS = [
   'ECONNRESET',
   'ECONNREFUSED',
   'ETIMEDOUT',
-  'endpoint is disabled', // Neon auto-pause
+  'endpoint is disabled',
   'Control plane request failed',
   'SSL connection has been closed unexpectedly',
   'read ECONNRESET',
@@ -126,23 +81,18 @@ function isTransientError(err: unknown): boolean {
   return TRANSIENT_PATTERNS.some((p) => msg.includes(p));
 }
 
-async function destroyPool(): Promise<void> {
-  const pool = global._postgresPool;
-  global._postgresPool = undefined;
-  if (pool) {
+async function destroyClient(): Promise<void> {
+  const client = global._postgresClient;
+  global._postgresClient = undefined;
+  if (client) {
     try {
-      await pool.end();
+      await client.end();
     } catch {
-      // ignore – pool may already be broken
+      // ignore
     }
   }
 }
 
-/**
- * Runs `fn` up to `maxAttempts` times.
- * On transient DB errors the stale pool is destroyed so the next attempt
- * gets a fresh pool from `getPool()`.
- */
 export async function withRetry<T>(fn: () => Promise<T>, maxAttempts = 3): Promise<T> {
   let lastError: unknown;
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
@@ -155,8 +105,7 @@ export async function withRetry<T>(fn: () => Promise<T>, maxAttempts = 3): Promi
       const msg = err instanceof Error ? err.message : String(err);
       console.warn(`[DB] Transient error on attempt ${attempt}/${maxAttempts}: ${msg} – retrying…`);
 
-      await destroyPool();
-      // Exponential back-off: 500 ms, 1 000 ms, 2 000 ms …
+      await destroyClient();
       await new Promise((r) => setTimeout(r, 500 * attempt));
     }
   }
